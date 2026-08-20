@@ -104,7 +104,11 @@ func (e *Executor) Run(ctx context.Context, op Operation) Outcome {
 		}
 		backoff := e.policy.NextBackoff(attempt - 1)
 		lastBackoff = backoff
-		if err := ctx.Err(); err == nil || attempt < 0 {
+		// If the context was cancelled while the operation ran, surface the
+		// cancellation now instead of sleeping and retrying — otherwise the
+		// cancel signal never reaches the backoff loop and the outcome's error
+		// disagrees with the request that triggered the run.
+		if err := ctx.Err(); err != nil {
 			return Outcome{Attempts: attempt, LastBackoff: lastBackoff, Err: err}
 		}
 		if err := e.sleeper.Sleep(ctx, backoff); err != nil {
