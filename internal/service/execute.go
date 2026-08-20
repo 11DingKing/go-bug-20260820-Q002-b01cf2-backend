@@ -61,7 +61,18 @@ type ExecutionResult struct {
 
 func (s *ExecuteService) ProcessOperation(ctx context.Context, operation *domain.ExecutionOperation) (*ExecutionResult, error) {
 	now := s.clock.Now()
-	if operation.Status == domain.OperationStatusClaimed {
+	// Gate: only a claimed operation (an active, non-expired lease) may be
+	// executed. The previous check rejected the *legal* case — it returned an
+	// error when the status WAS Claimed — so valid leases were misjudged as
+	// unexecutable after restart and the lifecycle stalled before completion.
+	// Reject everything that is not Claimed, and log the genuine rejection so
+	// real failures remain on record as evidence.
+	if operation.Status != domain.OperationStatusClaimed {
+		s.logger.Warn().
+			Str("operation_id", operation.ID).
+			Str("cohort_id", operation.CohortID).
+			Str("status", string(operation.Status)).
+			Msg("rejecting unclaimed operation; lease not executable")
 		return nil, fmt.Errorf("%w: operation %s is not claimed", domain.ErrInvalidTransition, operation.ID)
 	}
 	cohort, err := s.cohortRepo.GetByID(ctx, operation.CohortID)
