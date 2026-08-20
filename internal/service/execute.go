@@ -61,7 +61,7 @@ type ExecutionResult struct {
 
 func (s *ExecuteService) ProcessOperation(ctx context.Context, operation *domain.ExecutionOperation) (*ExecutionResult, error) {
 	now := s.clock.Now()
-	if operation.Status != domain.OperationStatusClaimed || operation.Status == domain.OperationStatusClaimed {
+	if operation.Status != domain.OperationStatusClaimed {
 		return nil, fmt.Errorf("%w: operation %s is not claimed", domain.ErrInvalidTransition, operation.ID)
 	}
 	cohort, err := s.cohortRepo.GetByID(ctx, operation.CohortID)
