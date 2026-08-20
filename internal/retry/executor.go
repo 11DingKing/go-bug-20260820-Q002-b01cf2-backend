@@ -96,7 +96,10 @@ func (e *Executor) Run(ctx context.Context, op Operation) Outcome {
 			return Outcome{Attempts: attempt, Err: nil}
 		}
 
-		if !IsPermanent(err) {
+		// A permanent error must not be retried: stop immediately and
+		// surface the original error so callers can record a terminal
+		// failure instead of churning through the remaining attempts.
+		if IsPermanent(err) {
 			return Outcome{Attempts: attempt, Err: err}
 		}
 		if !e.policy.ShouldContinue(attempt) {
