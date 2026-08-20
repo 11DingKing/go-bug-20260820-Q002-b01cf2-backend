@@ -96,7 +96,11 @@ func (e *Executor) Run(ctx context.Context, op Operation) Outcome {
 			return Outcome{Attempts: attempt, Err: nil}
 		}
 
-		if !IsPermanent(err) {
+		// A permanent error is the interlock that closes the retry chain: stop
+		// immediately at this attempt and hand the terminal error to the caller
+		// (the dead-letter / compensation chain), without consuming remaining
+		// attempts. Transient errors fall through to the policy-gated retry.
+		if IsPermanent(err) {
 			return Outcome{Attempts: attempt, Err: err}
 		}
 		if !e.policy.ShouldContinue(attempt) {
