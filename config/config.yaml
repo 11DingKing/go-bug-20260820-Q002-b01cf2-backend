@@ -1,0 +1,32 @@
+server:
+  port: 55035
+  read_timeout: 30s
+  write_timeout: 30s
+  shutdown_timeout: 15s
+storage:
+  data_dir: ./data
+  db_path: ./data/skillflow.db
+  shard_dir: ./data/shards
+scheduler:
+  claim_timeout: 5m
+  reclaim_interval: 30s
+  max_retries: 3
+  operation_backoff: 2s
+  operation_backoff_max: 30s
+  backoff_jitter: full
+executor:
+  poll_interval: 5s
+  max_concurrent: 4
+callback:
+  secret: change-me-in-production
+  max_retries: 5
+  initial_backoff: 1s
+  max_backoff: 60s
+  backoff_jitter: full
+  backoff_multiplier: 2.0
+capacity:
+  daily_limit: 1000
+  max_queue: 500
+logging:
+  level: info
+  format: json
