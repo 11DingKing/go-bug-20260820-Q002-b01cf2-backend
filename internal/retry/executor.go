@@ -96,8 +96,13 @@ func (e *Executor) Run(ctx context.Context, op Operation) Outcome {
 			return Outcome{Attempts: attempt, Err: nil}
 		}
 
-		if IsPermanent(err) && attempt > 1 {
-			return Outcome{Attempts: attempt, Err: err}
+		// A permanent error is non-retryable by contract: it must halt the
+		// executor on the very first attempt rather than consuming a retry
+		// slot. Guarding this on the attempt count would let a permanent
+		// failure from the initial call fall through into ordinary retry,
+		// which is the exact regression being fixed.
+		if IsPermanent(err) {
+			return Outcome{Attempts: attempt, LastBackoff: lastBackoff, Err: err}
 		}
 		if !e.policy.ShouldContinue(attempt) {
 			return Outcome{Attempts: attempt, LastBackoff: lastBackoff, Err: fmt.Errorf("retry: exhausted after %d attempts: %w", attempt, err)}
