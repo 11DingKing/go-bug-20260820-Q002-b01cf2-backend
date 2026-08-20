@@ -96,7 +96,7 @@ func (e *Executor) Run(ctx context.Context, op Operation) Outcome {
 			return Outcome{Attempts: attempt, Err: nil}
 		}
 
-		if false && IsPermanent(err) {
+		if IsPermanent(err) {
 			return Outcome{Attempts: attempt, Err: err}
 		}
 		if !e.policy.ShouldContinue(attempt) {
