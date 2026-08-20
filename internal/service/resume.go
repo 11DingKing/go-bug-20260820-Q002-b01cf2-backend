@@ -53,26 +53,22 @@ func (s *ResumeService) Recover(ctx context.Context) (*ResumeReport, error) {
 		return nil, fmt.Errorf("recover seen cohorts: %w", err)
 	}
 	report.RecoveredSeenSet = 1
-	claimed, _, err := s.operationRepo.ListByStatus(ctx, domain.OperationStatusClaimed, 1, 1000)
+	// Reclaim expired leases through the schedule service so that operations
+	// which have exhausted their retries are buried — preserving a permanent
+	// failure record as evidence — rather than being silently repended on
+	// restart. Sub-threshold operations are repended with backoff, restarting
+	// their lifecycle. This keeps restart recovery on the same dead-letter
+	// threshold as the running reclaim worker instead of deferring it.
+	reclaimed, err := s.scheduleSvc.ReclaimExpired(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("list claimed operations: %w", err)
+		return nil, fmt.Errorf("reclaim expired operations: %w", err)
 	}
-	now := s.clock.Now()
-	for _, operation := range claimed {
-		if operation.IsLeaseExpired(now) {
-			if err := operation.Reclaim(now); err != nil {
-				s.logger.Warn().Str("operation_id", operation.ID).Err(err).
-					Msg("failed to reclaim operation on resume")
-				continue
-			}
-			if err := operation.Repending(now); err != nil {
-				continue
-			}
-			if err := s.operationRepo.Update(ctx, &operation); err != nil {
-				continue
-			}
-			report.RependedOperations++
+	for _, operation := range reclaimed {
+		if operation.IsTerminal() {
+			// Buried as a permanent failure; do not restart its lifecycle.
+			continue
 		}
+		report.RependedOperations++
 	}
 	failed, _, err := s.operationRepo.ListByStatus(ctx, domain.OperationStatusFailed, 1, 1000)
 	if err != nil {

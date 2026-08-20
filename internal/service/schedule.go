@@ -117,7 +117,15 @@ func (s *ScheduleService) ReclaimExpired(ctx context.Context) ([]domain.Executio
 			s.logger.Warn().Str("operation_id", operation.ID).Err(err).Msg("failed to reclaim operation")
 			continue
 		}
-		if operation.AttemptCount == s.maxRetries+1 {
+		// An operation that has reached the retry limit is buried (recorded as a
+		// permanent failure) instead of repended, so its lifecycle terminates and
+		// the failure is preserved as evidence. AttemptCount is advanced on claim,
+		// so exhaustion is reached the moment it meets maxRetries — consistent with
+		// the callback service. The >= guard also covers any count that overshoots,
+		// so a restarted or overshot operation is never silently repended past its
+		// limit (which previously deferred the dead-letter threshold by one round
+		// and lost the failure record).
+		if operation.AttemptCount >= s.maxRetries {
 			if err := operation.Fail("max retries exceeded", now); err != nil {
 				continue
 			}
