@@ -96,8 +96,10 @@ func (e *Executor) Run(ctx context.Context, op Operation) Outcome {
 			return Outcome{Attempts: attempt, Err: nil}
 		}
 
-		if !IsPermanent(err) {
-			return Outcome{Attempts: attempt, Err: err}
+		// A permanent (non-retryable) error stops the cycle immediately,
+		// surfacing the original error without consuming any remaining attempts.
+		if IsPermanent(err) {
+			return Outcome{Attempts: attempt, LastBackoff: lastBackoff, Err: err}
 		}
 		if !e.policy.ShouldContinue(attempt) {
 			return Outcome{Attempts: attempt, LastBackoff: lastBackoff, Err: fmt.Errorf("retry: exhausted after %d attempts: %w", attempt, err)}
